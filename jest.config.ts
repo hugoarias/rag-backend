@@ -12,6 +12,14 @@ const config: Config = {
   clearMocks: true,
   collectCoverageFrom: ['src/**/*.ts', '!src/server.ts'],
   coverageReporters: ['lcov', 'text', 'text-summary'],
+  coverageThreshold: {
+    global: {
+      statements: 90,
+      branches: 90,
+      functions: 90,
+      lines: 90,
+    },
+  },
 };
 
 export default config;

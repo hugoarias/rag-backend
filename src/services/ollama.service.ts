@@ -49,7 +49,7 @@ export class OllamaService {
       response.data.on('data', (chunk: Buffer) => {
         buffer += chunk.toString();
         const lines = buffer.split('\n');
-        buffer = lines.pop() ?? '';
+        buffer = lines.pop() as string;
 
         for (const line of lines) {
           if (!line.trim()) continue;

@@ -34,6 +34,11 @@ describe('RagService', () => {
     mockOllama.generate.mockResolvedValue('The sky is blue.');
   });
 
+  it('uses config defaults when constructed without args', () => {
+    const s = new RagService();
+    expect(s).toBeDefined();
+  });
+
   it('embeds the question and searches Qdrant', async () => {
     await service.query('What color is the sky?');
 

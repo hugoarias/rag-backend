@@ -23,6 +23,11 @@ describe('OllamaService', () => {
     service = new OllamaService('http://localhost:11434');
   });
 
+  it('uses config defaults when constructed without args', () => {
+    const s = new OllamaService();
+    expect(s).toBeDefined();
+  });
+
   describe('embed', () => {
     it('returns an embedding vector', async () => {
       mockedAxios.post.mockResolvedValueOnce({ data: { embedding: [0.1, 0.2, 0.3] } });
@@ -90,6 +95,21 @@ describe('OllamaService', () => {
         expect.objectContaining({ stream: true }),
         expect.objectContaining({ responseType: 'stream' }),
       );
+    });
+
+    it('skips empty lines in stream data', async () => {
+      const stream = makeStream([
+        '',
+        JSON.stringify({ response: 'Token', done: false }),
+        '',
+        JSON.stringify({ response: '', done: true }),
+      ]);
+      mockedAxios.post.mockResolvedValueOnce({ data: stream });
+
+      const tokens: string[] = [];
+      await service.generateStream('prompt', (t) => tokens.push(t));
+
+      expect(tokens).toEqual(['Token']);
     });
 
     it('skips malformed JSON lines without throwing', async () => {

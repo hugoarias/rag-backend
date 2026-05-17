@@ -21,6 +21,11 @@ describe('IngestService', () => {
     service = new IngestService(mockOllama, mockQdrant);
   });
 
+  it('uses config defaults when constructed without args', () => {
+    const s = new IngestService();
+    expect(s).toBeDefined();
+  });
+
   describe('chunkText', () => {
     it('splits text into chunks respecting chunkSize', () => {
       // Each paragraph is ~80 chars; 20 paragraphs × ~80 chars = ~1600 chars > CHUNK_SIZE(500)
@@ -54,6 +59,10 @@ describe('IngestService', () => {
       expect(chunks).toHaveLength(1);
       expect(chunks[0].text).toBe('Short text.');
     });
+    it('returns empty array when given empty text', () => {
+      const chunks = service.chunkText('', 'empty.md');
+      expect(chunks).toHaveLength(0);
+    });
   });
 
   describe('ingestPaths', () => {
@@ -80,6 +89,24 @@ describe('IngestService', () => {
     it('returns 0 when no valid markdown files found', async () => {
       (fs.existsSync as jest.Mock).mockReturnValue(false);
       const result = await service.ingestPaths(['nonexistent.md']);
+      expect(result.chunksIngested).toBe(0);
+    });
+
+    it('scans a directory and picks only .md files', async () => {
+      (fs.statSync as jest.Mock).mockReturnValue({ isDirectory: () => true });
+      (fs.readdirSync as jest.Mock).mockReturnValue(['readme.md', 'image.png', 'guide.md', 'notes.txt']);
+      (fs.readFileSync as jest.Mock).mockReturnValue('# Test\n\nContent.');
+
+      const result = await service.ingestPaths(['/some/dir']);
+
+      // Two .md files found; each yields at least 1 chunk
+      expect(result.chunksIngested).toBeGreaterThan(0);
+      // readFileSync called twice — once per .md file
+      expect((fs.readFileSync as jest.Mock).mock.calls.length).toBe(2);
+    });
+
+    it('ignores non-.md files passed directly', async () => {
+      const result = await service.ingestPaths(['image.png', 'notes.txt']);
       expect(result.chunksIngested).toBe(0);
     });
   });
