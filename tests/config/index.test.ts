@@ -55,6 +55,27 @@ describe('config helpers (via environment variables)', () => {
     });
   });
 
+  describe('optionalFloat', () => {
+    it('returns the default value when env var is not set', async () => {
+      delete process.env.SEARCH_SCORE_THRESHOLD;
+      const { config } = await import('../../src/config');
+      expect(config.rag.scoreThreshold).toBe(0.5);
+    });
+
+    it('parses a valid float env var', async () => {
+      process.env.SEARCH_SCORE_THRESHOLD = '0.75';
+      const { config } = await import('../../src/config');
+      expect(config.rag.scoreThreshold).toBe(0.75);
+    });
+
+    it('throws when env var is not a valid number', async () => {
+      process.env.SEARCH_SCORE_THRESHOLD = 'not-a-number';
+      await expect(import('../../src/config')).rejects.toThrow(
+        'Environment variable SEARCH_SCORE_THRESHOLD must be a number',
+      );
+    });
+  });
+
   describe('optional', () => {
     it('uses the default value when env var is not set', async () => {
       delete process.env.QDRANT_URL;

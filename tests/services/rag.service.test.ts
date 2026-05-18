@@ -15,11 +15,11 @@ describe('RagService', () => {
 
   const mockSearchResults = [
     {
-      chunk: { id: '1', text: 'The sky is blue.', file: 'facts.md', chunkIndex: 0 },
+      chunk: { id: '1', text: 'The sky is blue.', file: 'facts.md', chunkIndex: 0, uploadedAt: '2024-01-01T00:00:00.000Z' },
       score: 0.95,
     },
     {
-      chunk: { id: '2', text: 'Water is wet.', file: 'facts.md', chunkIndex: 1 },
+      chunk: { id: '2', text: 'Water is wet.', file: 'facts.md', chunkIndex: 1, uploadedAt: '2024-01-01T00:00:00.000Z' },
       score: 0.88,
     },
   ];
@@ -58,6 +58,19 @@ describe('RagService', () => {
     mockQdrant.search.mockResolvedValue([]);
 
     const result = await service.query('Unknown topic');
+
+    expect(result.answer).toContain('No relevant information');
+    expect(result.sources).toHaveLength(0);
+    expect(mockOllama.generate).not.toHaveBeenCalled();
+  });
+
+  it('filters out results below the score threshold', async () => {
+    mockQdrant.search.mockResolvedValue([
+      { chunk: { id: '1', text: 'Irrelevant.', file: 'x.md', chunkIndex: 0, uploadedAt: '2024-01-01T00:00:00.000Z' }, score: 0.1 },
+      { chunk: { id: '2', text: 'Also irrelevant.', file: 'x.md', chunkIndex: 1, uploadedAt: '2024-01-01T00:00:00.000Z' }, score: 0.2 },
+    ]);
+
+    const result = await service.query('Hello');
 
     expect(result.answer).toContain('No relevant information');
     expect(result.sources).toHaveLength(0);
@@ -108,6 +121,19 @@ describe('RagService', () => {
       const tokens: string[] = [];
 
       const sources = await service.queryStream('Unknown', (t) => tokens.push(t));
+
+      expect(tokens[0]).toContain('No relevant information');
+      expect(sources).toHaveLength(0);
+      expect(mockOllama.generateStream).not.toHaveBeenCalled();
+    });
+
+    it('filters out stream results below the score threshold', async () => {
+      mockQdrant.search.mockResolvedValue([
+        { chunk: { id: '1', text: 'Irrelevant.', file: 'x.md', chunkIndex: 0, uploadedAt: '2024-01-01T00:00:00.000Z' }, score: 0.1 },
+      ]);
+      const tokens: string[] = [];
+
+      const sources = await service.queryStream('Hello', (t) => tokens.push(t));
 
       expect(tokens[0]).toContain('No relevant information');
       expect(sources).toHaveLength(0);

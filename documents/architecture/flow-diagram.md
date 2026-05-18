@@ -10,9 +10,11 @@ sequenceDiagram
     participant OllamaService
     participant QdrantService
 
-    Client->>IngestController: POST /ingest { paths: [...] }
-    IngestController->>IngestService: ingestPaths(paths)
-    IngestService->>IngestService: resolveMarkdownFiles(paths)
+    Client->>IngestController: POST /ingest (multipart/form-data, files=[...])
+    IngestController->>IngestService: ingestFiles(files)
+    IngestService->>IngestService: filter .md files
+    IngestService->>IngestService: write buffers to temp dir
+    IngestService->>IngestService: ingestPaths(tempPaths)
     loop For each .md file
         IngestService->>IngestService: readFileSync(file)
         IngestService->>IngestService: chunkText(content, file)
@@ -24,8 +26,9 @@ sequenceDiagram
     IngestService->>QdrantService: ensureCollection(vectorSize)
     IngestService->>QdrantService: upsert(chunksWithVectors)
     QdrantService-->>IngestService: void
-    IngestService-->>IngestController: { chunksIngested: N }
-    IngestController-->>Client: 200 { chunksIngested: N }
+    IngestService->>IngestService: cleanup temp files
+    IngestService-->>IngestController: { filesProcessed, chunksIngested }
+    IngestController-->>Client: 200 { filesProcessed, chunksIngested }
 ```
 
 ---

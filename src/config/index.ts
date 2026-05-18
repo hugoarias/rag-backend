@@ -20,6 +20,14 @@ function optionalInt(key: string, defaultValue: number): number {
   return parsed;
 }
 
+function optionalFloat(key: string, defaultValue: number): number {
+  const raw = process.env[key];
+  if (!raw) return defaultValue;
+  const parsed = parseFloat(raw);
+  if (isNaN(parsed)) throw new Error(`Environment variable ${key} must be a number`);
+  return parsed;
+}
+
 export const config = {
   port: optionalInt('PORT', 3000),
 
@@ -42,5 +50,10 @@ export const config = {
 
   rag: {
     topK: optionalInt('TOP_K', 5),
+    scoreThreshold: optionalFloat('SEARCH_SCORE_THRESHOLD', 0.5),
+  },
+
+  cors: {
+    origin: optional('CORS_ORIGIN', 'http://localhost:5173'),
   },
 } as const;

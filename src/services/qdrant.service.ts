@@ -9,6 +9,7 @@ interface QdrantPoint {
     text: string;
     file: string;
     chunkIndex: number;
+    uploadedAt: string;
   };
 }
 
@@ -19,6 +20,7 @@ interface QdrantSearchHit {
     text: string;
     file: string;
     chunkIndex: number;
+    uploadedAt: string;
   };
 }
 
@@ -55,6 +57,7 @@ export class QdrantService {
         text: c.text,
         file: c.file,
         chunkIndex: c.chunkIndex,
+        uploadedAt: c.uploadedAt,
       },
     }));
 
@@ -63,24 +66,47 @@ export class QdrantService {
     });
   }
 
-  async search(vector: number[], topK: number): Promise<SearchResult[]> {
-    const response = await axios.post<{ result: QdrantSearchHit[] }>(
-      `${this.baseUrl}/collections/${this.collection}/points/search`,
-      {
-        vector,
-        limit: topK,
-        with_payload: true,
-      },
-    );
+  async deleteByFile(filename: string): Promise<void> {
+    try {
+      await axios.post(`${this.baseUrl}/collections/${this.collection}/points/delete`, {
+        filter: {
+          must: [{ key: 'file', match: { value: filename } }],
+        },
+      });
+    } catch (err) {
+      if (axios.isAxiosError(err) && err.response?.status === 404) {
+        return;
+      }
+      throw err;
+    }
+  }
 
-    return response.data.result.map((hit) => ({
-      chunk: {
-        id: hit.id,
-        text: hit.payload.text,
-        file: hit.payload.file,
-        chunkIndex: hit.payload.chunkIndex,
-      } as Chunk,
-      score: hit.score,
-    }));
+  async search(vector: number[], topK: number): Promise<SearchResult[]> {
+    try {
+      const response = await axios.post<{ result: QdrantSearchHit[] }>(
+        `${this.baseUrl}/collections/${this.collection}/points/search`,
+        {
+          vector,
+          limit: topK,
+          with_payload: true,
+        },
+      );
+
+      return response.data.result.map((hit) => ({
+        chunk: {
+          id: hit.id,
+          text: hit.payload.text,
+          file: hit.payload.file,
+          chunkIndex: hit.payload.chunkIndex,
+          uploadedAt: hit.payload.uploadedAt,
+        } as Chunk,
+        score: hit.score,
+      }));
+    } catch (err) {
+      if (axios.isAxiosError(err) && err.response?.status === 404) {
+        return [];
+      }
+      throw err;
+    }
   }
 }
