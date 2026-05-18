@@ -3,6 +3,7 @@ export interface Chunk {
   text: string;
   file: string;
   chunkIndex: number;
+  uploadedAt: string;
 }
 
 export interface ChunkWithVector extends Chunk {
@@ -25,11 +26,8 @@ export interface QueryResult {
 export type QuerySource = QueryResult['sources'][number];
 
 export interface IngestResult {
+  filesProcessed: string[];
   chunksIngested: number;
-}
-
-export interface IngestRequest {
-  paths?: string[];
 }
 
 export interface QueryRequest {

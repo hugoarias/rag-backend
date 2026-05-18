@@ -80,17 +80,17 @@ curl http://localhost:3000/health
 
 ### Ingest documents
 
-Provide a list of Markdown file paths or directories:
+Upload one or more Markdown (`.md`) files using `multipart/form-data`:
 
 ```bash
 curl -X POST http://localhost:3000/ingest \
-  -H "Content-Type: application/json" \
-  -d '{ "paths": ["./docs/guide.md", "./docs/faq.md"] }'
+  -F "files=@./docs/guide.md" \
+  -F "files=@./docs/faq.md"
 
-# { "chunksIngested": 42 }
+# { "filesProcessed": ["guide.md", "faq.md"], "chunksIngested": 42 }
 ```
 
-If `paths` is omitted, the default `DOCS_DIR` from `.env` is used.
+Non-`.md` files are ignored. At least one file must be provided (returns `400` otherwise).
 
 ### Query the knowledge base
 
@@ -119,9 +119,6 @@ curl -N -X POST http://localhost:3000/query \
 The response is a stream of SSE events in this order:
 
 ```
-event: sources
-data: [{"file":"docs/guide.md","chunk":"..."}]
-
 event: token
 data: To
 
@@ -131,12 +128,15 @@ data:  configure
 event: token
 data:  authentication...
 
+event: sources
+data: [{"file":"docs/guide.md","chunk":"..."}]
+
 event: done
 data: {}
 ```
 
-- **`sources`** — emitted first with the retrieved context chunks (JSON array)
 - **`token`** — one event per LLM output token as it is generated
+- **`sources`** — emitted after all tokens with the retrieved context chunks (JSON array)
 - **`done`** — signals the stream has ended
 
 ---
@@ -165,12 +165,12 @@ All settings are loaded from `.env`. See [`.env.example`](.env.example) for all 
 | Variable | Default | Description |
 |---|---|---|
 | `PORT` | `3000` | API server port |
+| `CORS_ORIGIN` | `http://localhost:5173` | Allowed CORS origin |
 | `QDRANT_URL` | `http://localhost:6333` | Qdrant connection URL |
 | `QDRANT_COLLECTION` | `rag_docs` | Qdrant collection name |
 | `OLLAMA_URL` | `http://localhost:11434` | Ollama connection URL |
 | `OLLAMA_EMBED_MODEL` | `nomic-embed-text` | Model used for embeddings |
 | `OLLAMA_LLM_MODEL` | `llama3` | Model used for answer generation |
-| `DOCS_DIR` | `./docs` | Default directory for `/ingest` |
 | `TOP_K` | `5` | Number of chunks retrieved per query |
 | `CHUNK_SIZE` | `500` | Max characters per chunk |
 | `CHUNK_OVERLAP` | `100` | Overlap characters between chunks |

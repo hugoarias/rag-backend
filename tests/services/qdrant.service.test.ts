@@ -6,8 +6,8 @@ import axios from 'axios';
 const mockedAxios = axios as jest.Mocked<typeof axios>;
 
 const mockChunks: ChunkWithVector[] = [
-  { id: 'id-1', text: 'Hello world', file: 'doc.md', chunkIndex: 0, vector: [0.1, 0.2, 0.3] },
-  { id: 'id-2', text: 'Second chunk', file: 'doc.md', chunkIndex: 1, vector: [0.4, 0.5, 0.6] },
+  { id: 'id-1', text: 'Hello world', file: 'doc.md', chunkIndex: 0, uploadedAt: '2024-01-01T00:00:00.000Z', vector: [0.1, 0.2, 0.3] },
+  { id: 'id-2', text: 'Second chunk', file: 'doc.md', chunkIndex: 1, uploadedAt: '2024-01-01T00:00:00.000Z', vector: [0.4, 0.5, 0.6] },
 ];
 
 describe('QdrantService', () => {
@@ -57,8 +57,8 @@ describe('QdrantService', () => {
         'http://localhost:6333/collections/test_collection/points',
         {
           points: [
-            { id: 'id-1', vector: [0.1, 0.2, 0.3], payload: { text: 'Hello world', file: 'doc.md', chunkIndex: 0 } },
-            { id: 'id-2', vector: [0.4, 0.5, 0.6], payload: { text: 'Second chunk', file: 'doc.md', chunkIndex: 1 } },
+            { id: 'id-1', vector: [0.1, 0.2, 0.3], payload: { text: 'Hello world', file: 'doc.md', chunkIndex: 0, uploadedAt: '2024-01-01T00:00:00.000Z' } },
+            { id: 'id-2', vector: [0.4, 0.5, 0.6], payload: { text: 'Second chunk', file: 'doc.md', chunkIndex: 1, uploadedAt: '2024-01-01T00:00:00.000Z' } },
           ],
         },
       );
@@ -76,8 +76,8 @@ describe('QdrantService', () => {
       mockedAxios.post.mockResolvedValueOnce({
         data: {
           result: [
-            { id: 'id-1', score: 0.95, payload: { text: 'Hello world', file: 'doc.md', chunkIndex: 0 } },
-            { id: 'id-2', score: 0.82, payload: { text: 'Second chunk', file: 'doc.md', chunkIndex: 1 } },
+            { id: 'id-1', score: 0.95, payload: { text: 'Hello world', file: 'doc.md', chunkIndex: 0, uploadedAt: '2024-01-01T00:00:00.000Z' } },
+            { id: 'id-2', score: 0.82, payload: { text: 'Second chunk', file: 'doc.md', chunkIndex: 1, uploadedAt: '2024-01-01T00:00:00.000Z' } },
           ],
         },
       });
@@ -86,7 +86,7 @@ describe('QdrantService', () => {
 
       expect(results).toHaveLength(2);
       expect(results[0]).toEqual({
-        chunk: { id: 'id-1', text: 'Hello world', file: 'doc.md', chunkIndex: 0 },
+        chunk: { id: 'id-1', text: 'Hello world', file: 'doc.md', chunkIndex: 0, uploadedAt: '2024-01-01T00:00:00.000Z' },
         score: 0.95,
       });
       expect(results[1].score).toBe(0.82);
@@ -115,6 +115,58 @@ describe('QdrantService', () => {
       mockedAxios.post.mockRejectedValueOnce(new Error('search failed'));
 
       await expect(service.search([0.1], 5)).rejects.toThrow('search failed');
+    });
+
+    it('returns empty array when collection does not exist (404)', async () => {
+      const axiosError = Object.assign(new Error('Not Found'), {
+        isAxiosError: true,
+        response: { status: 404 },
+      });
+      mockedAxios.post.mockRejectedValueOnce(axiosError);
+      mockedAxios.isAxiosError.mockReturnValueOnce(true);
+
+      const results = await service.search([0.1], 5);
+
+      expect(results).toEqual([]);
+    });
+  });
+
+  describe('deleteByFile', () => {
+    it('calls DELETE with the correct file filter', async () => {
+      mockedAxios.post.mockResolvedValueOnce({ data: {} });
+
+      await service.deleteByFile('guide.md');
+
+      expect(mockedAxios.post).toHaveBeenCalledWith(
+        'http://localhost:6333/collections/test_collection/points/delete',
+        {
+          filter: {
+            must: [{ key: 'file', match: { value: 'guide.md' } }],
+          },
+        },
+      );
+    });
+
+    it('swallows 404 when collection does not exist', async () => {
+      const axiosError = Object.assign(new Error('Not Found'), {
+        isAxiosError: true,
+        response: { status: 404 },
+      });
+      mockedAxios.post.mockRejectedValueOnce(axiosError);
+      mockedAxios.isAxiosError.mockReturnValueOnce(true);
+
+      await expect(service.deleteByFile('guide.md')).resolves.toBeUndefined();
+    });
+
+    it('rethrows non-404 errors', async () => {
+      const axiosError = Object.assign(new Error('Server error'), {
+        isAxiosError: true,
+        response: { status: 500 },
+      });
+      mockedAxios.post.mockRejectedValueOnce(axiosError);
+      mockedAxios.isAxiosError.mockReturnValueOnce(true);
+
+      await expect(service.deleteByFile('guide.md')).rejects.toThrow('Server error');
     });
   });
 });

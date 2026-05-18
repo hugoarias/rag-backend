@@ -38,6 +38,12 @@ export async function queryController(
       res.status(200).json(result);
     }
   } catch (err) {
-    next(err);
+    if (res.headersSent) {
+      const message = err instanceof Error ? err.message : 'An unexpected error occurred';
+      res.write(`event: error\ndata: ${JSON.stringify({ error: message })}\n\n`);
+      res.end();
+    } else {
+      next(err);
+    }
   }
 }

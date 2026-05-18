@@ -11,7 +11,8 @@ export class RagService {
 
   async query(question: string): Promise<QueryResult> {
     const questionVector = await this.ollamaService.embed(question);
-    const results = await this.qdrantService.search(questionVector, config.rag.topK);
+    const rawResults = await this.qdrantService.search(questionVector, config.rag.topK);
+    const results = rawResults.filter((r) => r.score >= config.rag.scoreThreshold);
 
     if (results.length === 0) {
       return {
@@ -25,7 +26,7 @@ export class RagService {
       .join('\n\n');
 
     const prompt = `You are a helpful assistant. Use the following context to answer the question.
-If the answer is not in the context, say you don't know.
+If the answer is not in the context, say you don't know the answer.
 
 Context:
 ${contextBlocks}
@@ -50,7 +51,8 @@ Answer:`;
     onChunk: (token: string) => void,
   ): Promise<QuerySource[]> {
     const questionVector = await this.ollamaService.embed(question);
-    const results = await this.qdrantService.search(questionVector, config.rag.topK);
+    const rawResults = await this.qdrantService.search(questionVector, config.rag.topK);
+    const results = rawResults.filter((r) => r.score >= config.rag.scoreThreshold);
 
     if (results.length === 0) {
       onChunk('No relevant information found in the knowledge base.');
@@ -62,7 +64,7 @@ Answer:`;
       .join('\n\n');
 
     const prompt = `You are a helpful assistant. Use the following context to answer the question.
-If the answer is not in the context, say you don't know.
+If the answer is not in the context, say you don't know the answer.
 
 Context:
 ${contextBlocks}
